@@ -270,7 +270,7 @@ jobs:
 | --- | ------- | ------------ |
 | `upstream` | `devcon-release upstream` | manual chain build: runs the Release workflows of the upstream images and waits |
 | `prepare` | `devcon-release plan` | collects the inputs, decides whether to release, computes the version |
-| `build` | `devcon-release build` | builds with `docker buildx`, sets the labels, tests, pushes (amd64 and arm64) |
+| `build` | `devcon-release build` | builds with `docker buildx`, sets the labels, tests, pushes (amd64 and arm64; a failed push is tried again after 30 and 60 seconds) |
 | `publish` | `devcon-release publish` | creates the multi-architecture tags and the GitHub release |
 | `prune` | `devcon-release prune` | deletes the outdated versions of the image package and the old workflow runs |
 

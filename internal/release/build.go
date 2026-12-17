@@ -120,7 +120,7 @@ func Build(o BuildOptions) error {
 		return testErr
 	}
 	if o.Push {
-		return sys.Run(nil, "docker", "push", final)
+		return pushImage(final)
 	}
 	return nil
 }
