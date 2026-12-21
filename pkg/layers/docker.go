@@ -47,6 +47,7 @@ const (
 	dockerDataRoot     = "/var/lib/docker"
 	dockerSocket       = "/var/run/docker.sock"
 	dockerLog          = "/var/log/dockerd.log"
+	dockerStartLock    = "/var/run/devcon-docker-start.lock"
 	dockerStartTimeout = 60 * time.Second
 )
 
@@ -193,6 +194,17 @@ func DockerStart() error {
 	}
 	if !privileged() {
 		return errNotPrivileged
+	}
+	// One start at a time (for example the start step and a user's
+	// "sudo devcon docker-start"): the second waits, then finds the engine.
+	// Go opens files with O_CLOEXEC, so dockerd does not keep the lock.
+	lock, err := os.OpenFile(dockerStartLock, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		return err
 	}
 	if running("dockerd") {
 		// It may still be starting, for example after a start step that did
