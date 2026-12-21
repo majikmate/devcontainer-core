@@ -36,3 +36,14 @@ func TestOutputRecordsFailure(t *testing.T) {
 		t.Fatalf("got %q with %d failures, want empty output and 1 failure", out, lt.Failures)
 	}
 }
+
+func TestPrivilegedTestsLine(t *testing.T) {
+	output := "--- Test of layer docker\n  ok    command docker\n" + PrivilegedTestsLine([]string{"docker", "other"}) + "\nAll layer tests passed.\n"
+	got := PrivilegedTestLayers(output)
+	if len(got) != 2 || got[0] != "docker" || got[1] != "other" {
+		t.Fatalf("got %q, want [docker other]", got)
+	}
+	if got := PrivilegedTestLayers("All layer tests passed.\n"); got != nil {
+		t.Fatalf("got %q without the line, want none", got)
+	}
+}

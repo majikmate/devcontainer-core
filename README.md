@@ -10,7 +10,7 @@ The shared base of all Dev Container images. It has four parts:
    `RUN devcon install <layer>`. `devcon` also provides the VS Code settings of
    the layers.
 3. **The Debian-bound layers** ([`pkg/layers`](pkg/layers)): os, user,
-   locales, sshd, build-tools, playwright-deps. The distribution-independent
+   locales, sshd, build-tools, playwright-deps, docker. The distribution-independent
    layers are in
    [devcontainer-features](https://github.com/majikmate/devcontainer-features).
 4. **The release tooling**: the shared workflows in
@@ -35,7 +35,7 @@ devcontainer-core:1                            22:17   Debian 13, devcon, user d
 ├── devcontainer-base:2                        23:17   + go, build-tools, node, ts, deno, prettier
 │   ├── devcontainer-dev:2                     23:57   + github-cli
 │   ├── devcontainer-classroom-web:2           00:07   + html-validate, classroom settings, AI off
-│   └── devcontainer-classroom-web-advanced:2  00:17   + playwright-deps, html-validate, AI on
+│   └── devcontainer-classroom-web-advanced:2  00:17   + playwright-deps, html-validate, docker, AI on
 └── devcontainer-classroom-exam-ts:2           23:47   + build-tools, node, ts, deno, AI and coding assistance off
 ```
 
@@ -188,6 +188,7 @@ the distribution, otherwise in devcontainer-features. It declares:
 | `Metadata` | VS Code settings and container options for the label `devcontainer.metadata` |
 | `Install` | installation (root, during the build) |
 | `Test` | test in the built image (user `dev`) |
+| `PrivilegedTest` | optional test that needs a privileged container, for example of a Docker engine (`devcon test --privileged`, user `dev`) |
 | `Check` | optional support check (end of life), run by `devcon check` |
 | `Start` | optional start step, run by `devcon start` |
 | `Commands` | optional `devcon` commands of the layer |
@@ -218,12 +219,14 @@ layer (id `devcon/<layer>`), one entry for the image (id
 | `devcon install <layer>…` | Dockerfile (root) | installs layers |
 | `devcon layers [--markdown]` | anywhere | lists the layers (`*` = installed) |
 | `devcon test [<layer>…]` | built image | tests the installed layers |
+| `devcon test --privileged [<layer>…]` | built image, privileged container | runs the tests that need a privileged container |
 | `devcon metadata` | built image | prints the label entries of the installed layers |
 | `devcon check [<layer>…]` | built image | checks the support of the installed layers (end of life) |
 | `devcon start [<cmd>…]` | container start | runs the start steps, then `<cmd>` |
 | `devcon version` | container | shows the image and its base images (version, creation time, commit) and the features version of `devcon` |
 | `devcon ssh-keys` | container (layer sshd) | loads the SSH keys of the owner's GitHub account |
 | `devcon sshd-start` | container, root (layer sshd) | starts the SSH server |
+| `devcon docker-start` | privileged container, root (layer docker) | starts the Docker engine |
 | `devcon os-updates [--security]` | root (layer os) | lists pending Debian updates without installing them |
 
 ## SSH access

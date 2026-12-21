@@ -12,6 +12,8 @@
 // Release workflow (in the built image, as the development user):
 //
 //	devcon test [<layer>...]    test the installed layers (default: all)
+//	devcon test --privileged [<layer>...]
+//	                            the tests that need a privileged container
 //	devcon metadata             print the label entries of the installed layers
 //	devcon check [<layer>...]   check the support of the installed layers (end of life)
 //
@@ -86,7 +88,7 @@ func usage() {
 
   install <layer>...    install layers (build, root)
   layers [--markdown]   list all layers (--markdown: documentation of all layers)
-  test [<layer>...]     test the installed layers
+  test [<layer>...]     test the installed layers (--privileged: the tests that need a privileged container)
   metadata              print the devcontainer.metadata entries of the installed layers
   check [<layer>...]    check the support of the installed layers (for example the Debian release)
   start [<command>...]  run the start steps of the installed layers, then run <command>
@@ -131,25 +133,52 @@ func install(names []string) error {
 	return nil
 }
 
-func test(names []string) error {
+func test(args []string) error {
+	privileged := false
+	var names []string
+	for _, a := range args {
+		if a == "--privileged" {
+			privileged = true
+		} else {
+			names = append(names, a)
+		}
+	}
 	if len(names) == 0 {
 		names = state.Installed()
 	}
 	if len(names) == 0 {
 		return fmt.Errorf("no installed layers")
 	}
-	var failed []string
+	var failed, withPrivileged []string
 	for _, name := range names {
 		l, err := layer.Get(name)
 		if err != nil {
 			return err
 		}
-		fmt.Printf("--- Test of layer %s\n", name)
+		run := l.Test
+		if privileged {
+			// Only the layers with a privileged test (the release tool names them)
+			if l.PrivilegedTest == nil {
+				continue
+			}
+			run = l.PrivilegedTest
+			fmt.Printf("--- Privileged test of layer %s\n", name)
+		} else {
+			if l.PrivilegedTest != nil {
+				withPrivileged = append(withPrivileged, name)
+			}
+			fmt.Printf("--- Test of layer %s\n", name)
+		}
 		t := layer.NewT()
-		l.Test(t)
+		run(t)
 		if t.Failures > 0 {
 			failed = append(failed, name)
 		}
+	}
+	// The release tool runs "devcon test --privileged" in a privileged
+	// container for these layers
+	if len(withPrivileged) > 0 {
+		fmt.Println(layer.PrivilegedTestsLine(withPrivileged))
 	}
 	if len(failed) > 0 {
 		return fmt.Errorf("failed layers: %s", strings.Join(failed, ", "))
@@ -405,6 +434,10 @@ func markdownLayers() {
 		}
 		if l.Check != nil {
 			fmt.Println("Has a support check: the installation and the nightly release check fail when the installed release has reached its end of life (`devcon check`).")
+			fmt.Println()
+		}
+		if l.PrivilegedTest != nil {
+			fmt.Println("Has a privileged test: the release tool runs `devcon test --privileged` in a privileged container with an empty volume for each volume mount of the label.")
 			fmt.Println()
 		}
 		if l.Start != nil {

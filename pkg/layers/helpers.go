@@ -3,9 +3,9 @@
 // Licensed under the MIT License. See LICENSE in the repository root for details.
 
 // Package layers contains the Debian-bound layers of the images: os, user,
-// locales, sshd, build-tools and playwright-deps. The distribution-independent
-// layers are in devcontainer-features. Each file registers one layer; see the
-// package layer for what a layer declares.
+// locales, sshd, build-tools, playwright-deps and docker. The
+// distribution-independent layers are in devcontainer-features. Each file
+// registers one layer; see the package layer for what a layer declares.
 package layers
 
 import (

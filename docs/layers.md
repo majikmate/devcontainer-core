@@ -9,25 +9,27 @@ the features version of `go.mod`; the images use the newest features version.
 
 | Layer | Content | Needs | Repository |
 | ----- | ------- | ----- | ---------- |
-| [`aliases`](#aliases) | shell aliases: ls, ll, grep, vs | user | [devcontainer-features](https://github.com/majikmate/devcontainer-features) |
+| [`aliases`](#aliases) | shell aliases: ls, ll, grep, vs; the function code, which opens a folder in the same window of VS Code | user | [devcontainer-features](https://github.com/majikmate/devcontainer-features) |
 | [`build-tools`](#build-tools) | make, gcc, g++ and python3 for native modules (for example node-gyp) | os | [devcontainer-core](https://github.com/majikmate/devcontainer-core) |
 | [`deno`](#deno) | Deno, the JavaScript/TypeScript runtime and language server | user | [devcontainer-features](https://github.com/majikmate/devcontainer-features) |
+| [`docker`](#docker) | Docker Engine with Buildx and Compose in the container (Docker-in-Docker); it starts only in a privileged container | user | [devcontainer-core](https://github.com/majikmate/devcontainer-core) |
 | [`git`](#git) | system-wide git settings (rebase on pull, auto stash) | os | [devcontainer-features](https://github.com/majikmate/devcontainer-features) |
 | [`github-cli`](#github-cli) | GitHub CLI (gh) from the GitHub release archive |  | [devcontainer-features](https://github.com/majikmate/devcontainer-features) |
 | [`go`](#go) | Go, gopls, dlv, staticcheck, govulncheck and golangci-lint | user | [devcontainer-features](https://github.com/majikmate/devcontainer-features) |
 | [`html-validate`](#html-validate) | HTML-validate, an offline HTML5 validator for VS Code, with a configuration that fits Prettier | os | [devcontainer-features](https://github.com/majikmate/devcontainer-features) |
 | [`locales`](#locales) | generates the locales of LANG and LC_* and sets the time zone TZ | os | [devcontainer-core](https://github.com/majikmate/devcontainer-core) |
-| [`node`](#node) | nvm, Node.js (the newest LTS release of the line 24) and npm | user, build-tools | [devcontainer-features](https://github.com/majikmate/devcontainer-features) |
+| [`node`](#node) | nvm, Node.js (the newest LTS release of the line 26) and npm | user, build-tools | [devcontainer-features](https://github.com/majikmate/devcontainer-features) |
 | [`os`](#os) | upgrades all Debian packages and installs the basic tools |  | [devcontainer-core](https://github.com/majikmate/devcontainer-core) |
 | [`playwright-deps`](#playwright-deps) | system libraries of the Playwright browsers (the projects install the browsers) | node | [devcontainer-core](https://github.com/majikmate/devcontainer-core) |
 | [`prettier`](#prettier) | Prettier with the Tailwind CSS plugin and a global configuration | node | [devcontainer-features](https://github.com/majikmate/devcontainer-features) |
 | [`pure-prompt`](#pure-prompt) | Pure prompt for zsh (https://github.com/sindresorhus/pure) | user | [devcontainer-features](https://github.com/majikmate/devcontainer-features) |
 | [`sshd`](#sshd) | SSH server on port 2222 (keys only, no root) with the keys of the owner's GitHub account | user | [devcontainer-core](https://github.com/majikmate/devcontainer-core) |
+| [`ts`](#ts) | the command ts (checks, compiles and runs TypeScript with tsc and Node.js) with Tab completion, and the VS Code extension nimblescape TypeScript | node | [devcontainer-features](https://github.com/majikmate/devcontainer-features) |
 | [`user`](#user) | creates the development user with zsh, sudo and Tab completion in zsh and bash | os | [devcontainer-core](https://github.com/majikmate/devcontainer-core) |
 
 ## aliases
 
-Shell aliases: ls, ll, grep, vs.
+Shell aliases: ls, ll, grep, vs; the function code, which opens a folder in the same window of VS Code.
 
 Dockerfile: `RUN devcon install aliases`
 
@@ -81,7 +83,7 @@ Entry in the image label `devcontainer.metadata`:
           "--allow-all",
           "--check=all"
         ],
-        "deno.enable": true,
+        "deno.enable": false,
         "deno.testing.args": [
           "--allow-all",
           "--check=all"
@@ -90,6 +92,39 @@ Entry in the image label `devcontainer.metadata`:
     }
   },
   "id": "devcon/deno"
+}
+```
+
+## docker
+
+Docker Engine with Buildx and Compose in the container (Docker-in-Docker); it starts only in a privileged container.
+
+Dockerfile: `RUN devcon install docker`
+
+Source: [devcontainer-core](https://github.com/majikmate/devcontainer-core) (`github.com/majikmate/devcontainer-core/pkg/layers`)
+
+Needs the layers: user.
+
+Has a privileged test: the release tool runs `devcon test --privileged` in a privileged container with an empty volume for each volume mount of the label.
+
+Has a start step: `devcon start` runs it when the container starts.
+
+Commands:
+
+- `devcon docker-start`: start the Docker engine (root, privileged container)
+
+Entry in the image label `devcontainer.metadata`:
+
+```json
+{
+  "id": "devcon/docker",
+  "mounts": [
+    {
+      "source": "devcon-docker-${devcontainerId}",
+      "target": "/var/lib/docker",
+      "type": "volume"
+    }
+  ]
 }
 ```
 
@@ -216,7 +251,7 @@ Build arguments:
 
 ## node
 
-Nvm, Node.js (the newest LTS release of the line 24) and npm.
+Nvm, Node.js (the newest LTS release of the line 26) and npm.
 
 Dockerfile: `RUN devcon install node`
 
@@ -227,7 +262,7 @@ Needs the layers: user, build-tools.
 Tools with versions (the release workflow chooses the version with the configuration of the feature and the overrides in `customizations.devcon` of the devcontainer.json, and passes it as build argument):
 
 - nvm: `NVM_VERSION`; source: GitHub releases (https://github.com/nvm-sh/nvm/releases); pinned line: none (the newest release)
-- node: `NODE_VERSION`; source: Node.js releases (https://nodejs.org/dist/index.json); pinned line: `24`; channel: `lts` (channels: `lts` (long-term support, the releases of an LTS line), `current` (all releases)); a line is a Node.js major release; it ends on its end date in the Node.js release schedule (https://github.com/nodejs/Release#release-schedule)
+- node: `NODE_VERSION`; source: Node.js releases (https://nodejs.org/dist/index.json); pinned line: `26`; channel: `lts` (channels: `lts` (long-term support, the releases of an LTS line), `current` (all releases)); a line is a Node.js major release; it ends on its end date in the Node.js release schedule (https://github.com/nodejs/Release#release-schedule)
 
 With a pin, the layer installs the newest release inside the pinned line. When the line reaches its end of life, the build fails and names the supported lines.
 
@@ -349,6 +384,35 @@ Entry in the image label `devcontainer.metadata`:
 {
   "id": "devcon/sshd",
   "postAttachCommand": "devcon ssh-keys"
+}
+```
+
+## ts
+
+The command ts (checks, compiles and runs TypeScript with tsc and Node.js) with Tab completion, and the VS Code extension nimblescape TypeScript.
+
+Dockerfile: `RUN devcon install ts`
+
+Source: [devcontainer-features](https://github.com/majikmate/devcontainer-features) (`github.com/majikmate/devcontainer-features/ts`)
+
+Needs the layers: node.
+
+Tools with versions (the release workflow chooses the version with the configuration of the feature and the overrides in `customizations.devcon` of the devcontainer.json, and passes it as build argument):
+
+- nimblescape-typescript: `NIMBLESCAPE_TYPESCRIPT_VERSION`; source: npm registry (https://www.npmjs.com/package/@nimblescape/typescript); pinned line: none (the newest release)
+
+Entry in the image label `devcontainer.metadata`:
+
+```json
+{
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "nimblescape.nimblescape-typescript"
+      ]
+    }
+  },
+  "id": "devcon/ts"
 }
 ```
 

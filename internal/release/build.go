@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/majikmate/devcontainer-core/pkg/devcontainer"
+	"github.com/majikmate/devcontainer-core/pkg/layer"
 	"github.com/majikmate/devcontainer-core/pkg/state"
 	"github.com/majikmate/devcontainer-core/pkg/sys"
 )
@@ -158,7 +159,8 @@ func metadataLabel(project *Project, image, repository string) (string, error) {
 	return devcontainer.Encode(devcontainer.Merge(base, layers, own))
 }
 
-// testImage runs the layer tests and the image checks, writes the output to
+// testImage runs the layer tests (the privileged tests in a second,
+// privileged container) and the image checks, writes the output to
 // o.OutputFile and compares the installed versions with the expected ones.
 func testImage(image, label string, o BuildOptions) error {
 	entries, err := devcontainer.Parse(label)
@@ -180,6 +182,23 @@ func testImage(image, label string, o BuildOptions) error {
 	cmd.Stdout = &output
 	cmd.Stderr = &output
 	testErr := cmd.Run()
+	// The tests that need a privileged container (for example of a Docker
+	// engine), with an empty volume for each volume mount of the label as
+	// the container of a user has. Only for the layers that "devcon test"
+	// names; an older devcon names none.
+	if names := layer.PrivilegedTestLayers(output.String()); len(names) > 0 {
+		args := []string{"run", "--rm", "--privileged", "--user", user}
+		for _, target := range devcontainer.VolumeTargets(entries) {
+			args = append(args, "--mount", "type=volume,target="+target)
+		}
+		args = append(args, "--entrypoint", "devcon", image, "test", "--privileged")
+		cmd := exec.Command("docker", append(args, names...)...)
+		cmd.Stdout = &output
+		cmd.Stderr = &output
+		if err := cmd.Run(); err != nil && testErr == nil {
+			testErr = fmt.Errorf("privileged tests: %w", err)
+		}
+	}
 	for _, absent := range o.AbsentCommands {
 		found := exec.Command("docker", "run", "--rm", "--entrypoint", "which", image, absent).Run() == nil
 		if found {

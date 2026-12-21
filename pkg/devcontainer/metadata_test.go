@@ -88,3 +88,21 @@ func TestParse(t *testing.T) {
 		t.Errorf("list: %v %v", e, err)
 	}
 }
+
+func TestVolumeTargets(t *testing.T) {
+	entries, err := Parse(`[
+  {"id": "a", "mounts": [{"type": "volume", "source": "data-${devcontainerId}", "target": "/var/lib/docker"}]},
+  {"id": "b", "mounts": ["type=bind,source=/tmp,target=/host", "source=cache,target=/cache,type=volume"]},
+  {"id": "c", "mounts": [{"type": "volume", "source": "other", "target": "/var/lib/docker"}]}
+]`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := VolumeTargets(entries)
+	if len(got) != 2 || got[0] != "/var/lib/docker" || got[1] != "/cache" {
+		t.Fatalf("got %q, want [/var/lib/docker /cache]", got)
+	}
+	if got := VolumeTargets([]Entry{{"id": "d"}}); got != nil {
+		t.Fatalf("got %q without mounts, want none", got)
+	}
+}
