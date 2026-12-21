@@ -65,6 +65,11 @@ type Layer struct {
 	Metadata devcontainer.Entry
 	Install  func(*Env) error
 	Test     func(*T)
+	// PrivilegedTest is an optional second test for what works only in a
+	// privileged container, for example a Docker engine. The release tool runs
+	// it with "devcon test --privileged" in a privileged container that has
+	// an empty volume for each volume mount of the label.
+	PrivilegedTest func(*T)
 	// Start runs when the container starts ("devcon start": the ENTRYPOINT
 	// for docker run, postStartCommand for the Dev Containers extension and
 	// Codespaces). It runs as root or as the development user; a failure is

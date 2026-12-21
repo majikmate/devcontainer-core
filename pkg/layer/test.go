@@ -89,6 +89,29 @@ func printError(err error, stderr string) {
 	}
 }
 
+// privilegedTestsPrefix starts the line of "devcon test" that names the
+// installed layers with a privileged test (PrivilegedTestsLine).
+const privilegedTestsPrefix = "privileged tests: "
+
+// PrivilegedTestsLine is the line of "devcon test" that names the installed
+// layers with a privileged test. The release tool reads it
+// (PrivilegedTestLayers) and runs "devcon test --privileged" for them; a
+// devcon without privileged tests prints no such line.
+func PrivilegedTestsLine(names []string) string {
+	return privilegedTestsPrefix + strings.Join(names, " ")
+}
+
+// PrivilegedTestLayers reads the layers of the PrivilegedTestsLine of a test
+// output; none when the output has no such line.
+func PrivilegedTestLayers(output string) []string {
+	for _, line := range strings.Split(output, "\n") {
+		if names, ok := strings.CutPrefix(strings.TrimRight(line, "\r"), privilegedTestsPrefix); ok {
+			return strings.Fields(names)
+		}
+	}
+	return nil
+}
+
 // Version records the installed version of a tool. The release tool compares
 // it with the expected version and lists it in the release notes.
 func (t *T) Version(tool, version string) {

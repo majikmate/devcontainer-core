@@ -133,6 +133,40 @@ func Merge(base, layers []Entry, image Entry) []Entry {
 	return result
 }
 
+// VolumeTargets returns the targets of the volume mounts of the entries, each
+// once and in order: "mounts" in the object form ({"type": "volume", ...})
+// and in the string form ("type=volume,source=...,target=...").
+func VolumeTargets(entries []Entry) []string {
+	seen := map[string]bool{}
+	var targets []string
+	for _, e := range entries {
+		mounts, _ := e["mounts"].([]any)
+		for _, m := range mounts {
+			var kind, target string
+			switch m := m.(type) {
+			case map[string]any:
+				kind, _ = m["type"].(string)
+				target, _ = m["target"].(string)
+			case string:
+				for _, part := range strings.Split(m, ",") {
+					key, value, _ := strings.Cut(part, "=")
+					switch strings.TrimSpace(key) {
+					case "type":
+						kind = strings.TrimSpace(value)
+					case "target", "dst", "destination":
+						target = strings.TrimSpace(value)
+					}
+				}
+			}
+			if kind == "volume" && target != "" && !seen[target] {
+				seen[target] = true
+				targets = append(targets, target)
+			}
+		}
+	}
+	return targets
+}
+
 // Encode returns the label value.
 func Encode(entries []Entry) (string, error) {
 	if entries == nil {
