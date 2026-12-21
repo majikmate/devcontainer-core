@@ -52,6 +52,25 @@ func TestHasCapability(t *testing.T) {
 	}
 }
 
+func TestProcessNameState(t *testing.T) {
+	tests := []struct {
+		stat, name, state string
+		ok                bool
+	}{
+		{"14 (dockerd) S 1 14 14 0 -1 4194560 2633", "dockerd", "S", true},
+		{"14 (dockerd) Z 1 14 14 0 -1 4227332 2633", "dockerd", "Z", true},
+		{"20 (a (b) c) R 1 20", "a (b) c", "R", true},
+		{"20 dockerd S", "", "", false},
+		{"20 (dockerd)", "", "", false},
+	}
+	for _, tt := range tests {
+		name, state, ok := processNameState(tt.stat)
+		if name != tt.name || state != tt.state || ok != tt.ok {
+			t.Errorf("processNameState(%q) = %q, %q, %v, want %q, %q, %v", tt.stat, name, state, ok, tt.name, tt.state, tt.ok)
+		}
+	}
+}
+
 func TestCgroupV2Group(t *testing.T) {
 	tests := map[string]string{
 		"0::/\n":                              "/",

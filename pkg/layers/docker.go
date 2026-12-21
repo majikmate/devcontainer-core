@@ -195,8 +195,22 @@ func DockerStart() error {
 		return errNotPrivileged
 	}
 	if running("dockerd") {
+		// It may still be starting, for example after a start step that did
+		// not wait long enough.
+		if err := waitForDocker(nil); err != nil {
+			return err
+		}
 		fmt.Println("Docker is already running.")
 		return nil
+	}
+	// The engine cannot store images on the overlay file system of the
+	// container: its containers would not start. Dev Containers and
+	// Codespaces mount the volume of the label there; docker run does not.
+	if err := os.MkdirAll(dockerDataRoot, 0o710); err != nil {
+		return err
+	}
+	if onOverlay(dockerDataRoot) {
+		return fmt.Errorf("%s is on the file system of the container; Docker needs a volume there (docker run --mount type=volume,target=%s)", dockerDataRoot, dockerDataRoot)
 	}
 	// A container that starts again keeps the files of its last run: the
 	// process IDs in them belong to other processes now.
@@ -224,6 +238,17 @@ func DockerStart() error {
 	}
 	ended := make(chan error, 1)
 	go func() { ended <- cmd.Wait() }()
+	if err := waitForDocker(ended); err != nil {
+		return err
+	}
+	fmt.Println("Docker started.")
+	return nil
+}
+
+// waitForDocker waits until the engine answers, at most dockerStartTimeout.
+// ended receives the end of the engine that this command started (nil: the
+// engine runs already).
+func waitForDocker(ended <-chan error) error {
 	deadline := time.Now().Add(dockerStartTimeout)
 	for !dockerAnswers() {
 		select {
@@ -235,8 +260,16 @@ func DockerStart() error {
 			return fmt.Errorf("the engine does not answer after %s; the end of %s:\n%s", dockerStartTimeout, dockerLog, lastLines(dockerLog, 10))
 		}
 	}
-	fmt.Println("Docker started.")
 	return nil
+}
+
+// overlayfsMagic is the type of the overlay file system in statfs.
+const overlayfsMagic = 0x794c7630
+
+// onOverlay reports whether a folder is on an overlay file system.
+func onOverlay(path string) bool {
+	var fs syscall.Statfs_t
+	return syscall.Statfs(path, &fs) == nil && uint64(fs.Type) == overlayfsMagic
 }
 
 // capSysAdmin is the number of the capability CAP_SYS_ADMIN.
@@ -347,9 +380,44 @@ func moveProcesses(from, to string) {
 	}
 }
 
-// running reports whether a process with this exact name runs.
+// running reports whether a process with this exact name runs. A process
+// that ended but was not reaped yet (state Z) does not count: with docker run,
+// the first process of the container is "sleep infinity", which reaps no
+// process.
 func running(name string) bool {
-	return exec.Command("pgrep", "-x", name).Run() == nil
+	entries, err := os.ReadDir("/proc")
+	if err != nil {
+		return false
+	}
+	for _, e := range entries {
+		if _, err := strconv.Atoi(e.Name()); err != nil {
+			continue
+		}
+		stat, err := os.ReadFile("/proc/" + e.Name() + "/stat")
+		if err != nil {
+			continue
+		}
+		if comm, state, ok := processNameState(string(stat)); ok && comm == name && state != "Z" && state != "X" {
+			return true
+		}
+	}
+	return false
+}
+
+// processNameState reads the name and the state of a process from its
+// /proc/<pid>/stat: "14 (dockerd) S 1 ..." gives "dockerd" and "S". The name
+// is in parentheses and may contain spaces and parentheses itself.
+func processNameState(stat string) (name, state string, ok bool) {
+	open := strings.Index(stat, "(")
+	end := strings.LastIndex(stat, ")")
+	if open < 0 || end < open {
+		return "", "", false
+	}
+	rest := strings.Fields(stat[end+1:])
+	if len(rest) == 0 {
+		return "", "", false
+	}
+	return stat[open+1 : end], rest[0], true
 }
 
 // dockerAnswers reports whether the engine answers on its socket.
